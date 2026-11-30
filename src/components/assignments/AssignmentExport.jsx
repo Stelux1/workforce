@@ -16,6 +16,7 @@ import { useL } from "@/lib/translations";
 import { useLang } from "@/lib/LanguageContext";
 import { useAuth } from "@/lib/AuthContext";
 import { useAssignmentStatusLabels } from "./status";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const HEADERS = {
   employee: ["Employee", "Radnik", "Zamestnanec"],
@@ -80,6 +81,7 @@ export default function AssignmentExport({ rows, filterText }) {
   };
 
   const pdf = async () => {
+    const popup = preparePdfWindow();
     const { columns, headers, out } = table();
     const locale = intlLocale(lang);
     const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -165,7 +167,7 @@ export default function AssignmentExport({ rows, filterText }) {
       doc.setPage(p);
       doc.text(`${L("Page", "Strana", "Strana")} ${p} / ${pages}`, W - ML, H - 6, { align: "right" });
     }
-    doc.save(`project-assignments-${stamp()}.pdf`);
+    openPdfInNewWindow(doc, `project-assignments-${stamp()}.pdf`, popup);
   };
 
   const run = async (fn) => {

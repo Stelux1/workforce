@@ -5,6 +5,7 @@ import jsPDF from "jspdf";
 import { downloadCsv, toCsv } from "@/lib/csvImport";
 import { applyPdfFonts, drawCompanyHeader, loadCompanyForPdf, loadPdfFonts } from "@/lib/companyPdf";
 import { formatIsoDate, intlLocale } from "@/lib/dateFormat";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const T = {
   en: {
@@ -95,6 +96,7 @@ export function exportFinancialCsv(rows, { lang = "en", filename = financialRepo
 const COLS = [{ w: 52 }, { w: 62 }, { w: 82 }, { w: 18 }, { w: 30, align: "right" }];
 
 export async function exportFinancialPdf(rows, { lang = "en", filename = financialReportFileName("pdf"), filterText = "", title = "" } = {}) {
+  const popup = preparePdfWindow();
   const { headers, body, labels: L } = financialExportTable(rows, lang);
   const locale = intlLocale(lang);
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
@@ -179,5 +181,5 @@ export async function exportFinancialPdf(rows, { lang = "en", filename = financi
     doc.setPage(p);
     doc.text(`${L.page} ${p} ${L.of} ${pages}`, W - ML, H - 6, { align: "right" });
   }
-  doc.save(filename);
+  openPdfInNewWindow(doc, filename, popup);
 }

@@ -8,6 +8,7 @@ import { applyPdfFonts, drawCompanyHeader, loadCompanyForPdf, loadPdfFonts } fro
 import { formatIsoDate, intlLocale } from "@/lib/dateFormat";
 import { costTotalsByCurrency, formatMoney } from "@/lib/projectCosts";
 import { sortCurrencies } from "@/lib/finance/currency";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const LABELS = {
   en: {
@@ -81,6 +82,7 @@ const PDF_COLUMNS = [
 ];
 
 export async function exportCostsPdf(rows, { lang = "en", filename = costExportFileName("pdf"), filterText = "" } = {}) {
+  const popup = preparePdfWindow();
   const L = labelsFor(lang);
   const locale = intlLocale(lang);
   const totals = costTotalsByCurrency(rows.map((r) => ({ amount: r.amount, currency: r.currency })));
@@ -182,5 +184,5 @@ export async function exportCostsPdf(rows, { lang = "en", filename = costExportF
     doc.setPage(p);
     doc.text(`${L.page} ${p} ${L.of} ${pages}`, W - ML, H - 6, { align: "right" });
   }
-  doc.save(filename);
+  openPdfInNewWindow(doc, filename, popup);
 }

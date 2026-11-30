@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import { addDays, getISOWeek, getISOWeekYear, parseISO } from "date-fns";
 import { drawCompanyHeader, loadCompanyForPdf } from "@/lib/companyPdf";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
@@ -308,6 +309,7 @@ const DEJAVU_NORMAL_URL = "https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/
 const DEJAVU_BOLD_URL = "https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf";
 
 export async function exportTimesheetPDF(rows, employees, weekDate, filename, lang = "en", projects = []) {
+  const popup = preparePdfWindow();
   const [company, dejavuNormal, dejavuBold] = await Promise.all([
     loadCompanyForPdf(),
     loadFontBase64(DEJAVU_NORMAL_URL),
@@ -331,5 +333,5 @@ export async function exportTimesheetPDF(rows, employees, weekDate, filename, la
     renderTimesheetPage(doc, ts, emp, weekDate, company, idx === 0, lang, hasDejaVu, project?.project_number || "");
   });
 
-  doc.save(filename);
+  openPdfInNewWindow(doc, filename, popup);
 }

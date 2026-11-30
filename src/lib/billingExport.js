@@ -9,6 +9,7 @@ import { applyPdfFonts, drawCompanyHeader, loadCompanyForPdf, loadPdfFonts } fro
 import { formatIsoDate, intlLocale } from "@/lib/dateFormat";
 import { formatMoney } from "@/lib/projectCosts";
 import { sortCurrencies } from "@/lib/finance/currency";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const stamp = (d = new Date()) => d.toISOString().slice(0, 10);
 const slug = (s) => String(s || "").normalize("NFKD").replace(/[^\w-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").toLowerCase();
@@ -97,6 +98,7 @@ export function exportOverview(rows, { T, kind, lookup, from, to }) {
 
 // PDF: A4 uspravno, zaglavlje firme (D18), podaci obračuna, linije sa prelomom strana, zbir, troškovi odvojeno.
 export async function exportBillingPdf(data, { T, lang }) {
+  const popup = preparePdfWindow();
   const locale = intlLocale(lang);
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const [fonts, company] = await Promise.all([loadPdfFonts(), loadCompanyForPdf().catch(() => null)]);
@@ -239,5 +241,5 @@ export async function exportBillingPdf(data, { T, lang }) {
     doc.setPage(p);
     doc.text(`${T.internalNote} · ${p}/${pages}`, W - ML, H - 6, { align: "right" });
   }
-  doc.save(billingFileName(data, "pdf"));
+  openPdfInNewWindow(doc, billingFileName(data, "pdf"), popup);
 }

@@ -8,6 +8,7 @@ import { parseISO } from "date-fns";
 import { formatDate } from "@/lib/dateFormat";
 import { applyPdfFonts, drawCompanyHeader, loadCompanyForPdf, loadPdfFonts } from "@/lib/companyPdf";
 import { monthNumeric, payslipModel, runIsDraft } from "@/lib/payroll/payslipExport";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const LABELS = {
   rs: {
@@ -344,7 +345,8 @@ export function buildPayslipsPdf({ run, payslips, employees, projects, vendorNam
 
 /** Učita podatke firme (sa logom) i font, napravi PDF i preuzme ga. */
 export async function exportPayslipsPDF({ filename, ...input }) {
+  const popup = preparePdfWindow();
   const [company, fonts] = await Promise.all([loadCompanyForPdf(), loadPdfFonts()]);
   const doc = buildPayslipsPdf({ ...input, company, fonts });
-  doc.save(filename);
+  openPdfInNewWindow(doc, filename, popup);
 }

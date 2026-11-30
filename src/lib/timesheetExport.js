@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import * as XLSX from "xlsx";
 import { format } from "date-fns";
 import { WEEKDAY_LABELS, formatHours } from "@/lib/timesheetReport";
+import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
 
 const DEJAVU = {
   normal: "https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf",
@@ -81,6 +82,7 @@ export function exportReportExcel({ report, columns, headGroups, viewMode, meta 
 /* ─────────────────────────  PDF  ───────────────────────── */
 
 export async function exportReportPDF({ report, columns, headGroups, viewMode, meta }) {
+  const popup = preparePdfWindow();
   const L = meta.labels;
   const lang = ["rs", "sk"].includes(meta.lang) ? meta.lang : "en";
   const days = WEEKDAY_LABELS[lang] || WEEKDAY_LABELS.en;
@@ -312,5 +314,5 @@ export async function exportReportPDF({ report, columns, headGroups, viewMode, m
     doc.text(`${L.page} ${p} ${L.of} ${pageCount}`, W - MR, H - 5, { align: "right" });
   }
 
-  doc.save(meta.filename);
+  openPdfInNewWindow(doc, meta.filename, popup);
 }
