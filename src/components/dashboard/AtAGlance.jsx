@@ -28,7 +28,7 @@ export default function AtAGlance({ employees, projects, clients, pendingTimeshe
         <ul className="divide-y divide-border/60">
           <Row icon={Users} label={t("Active Employees")} to={employeesTo}><span className="text-sm font-semibold">{employees}</span></Row>
           <Row icon={Layers} label={t("Active Projects")} to={projectsTo}><span className="text-sm font-semibold">{projects}</span></Row>
-          <Row icon={Building2} label={t("Active Clients")} to="/clients"><span className="text-sm font-semibold">{clients}</span></Row>
+          <Row icon={Building2} label={t("Active Clients")} to="/vendors"><span className="text-sm font-semibold">{clients}</span></Row>
           <Row icon={Clock} label={t("Pending Timesheets")} to={pendingTo}>
             <span className="min-w-7 text-center rounded-full bg-warning-soft text-warning text-xs font-semibold px-2 py-0.5">{pendingTimesheets}</span>
           </Row>

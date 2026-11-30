@@ -10,13 +10,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
  * which is what caused the focus loss.
  */
 // showRate: default_b2b_rate je tarifa klijenta — prikaz i upis samo uz rates.view_b2b i billing.manage (W2-F, §4).
-export default function ClientDialog({ open, onOpenChange, form, setForm, onSave, isSaving, t, showRate = false }) {
+export default function ClientDialog({ open, onOpenChange, form, setForm, onSave, isSaving, t, title, showRate = false }) {
   const set = (key, value) => setForm((p) => ({ ...p, [key]: value }));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>{form.id ? t("Edit") : "Add"} Client</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{title || `${form.id ? t("Edit") : "Add"} Client`}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2 col-span-2">

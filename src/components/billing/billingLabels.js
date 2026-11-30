@@ -4,7 +4,7 @@ import { useLang } from "@/lib/LanguageContext";
 
 const LABELS = {
   en: {
-    pageTitle: "Clients / Billing Overview",
+    pageTitle: "Billing Overview",
     pageSubtitle: "Internal B2B calculation for external invoicing and client payment tracking",
     tabBilling: "Billing Overview", tabClients: "Clients",
     boundary: "Teamora does not issue invoices. Invoices are created, sent and booked in your accounting software; here you prepare the internal calculation and track payments.",
@@ -80,7 +80,7 @@ const LABELS = {
     noAccessHint: "Ask an administrator for the Billing permission.", readOnly: "Read only — you can view billing but not change it.",
   },
   rs: {
-    pageTitle: "Klijenti / Billing Overview",
+    pageTitle: "Billing Overview",
     pageSubtitle: "Interni B2B obračun za eksterno fakturisanje i praćenje uplata klijenata",
     tabBilling: "Billing Overview", tabClients: "Klijenti",
     boundary: "Teamora ne izdaje fakture. Fakture se izrađuju, šalju i knjiže u vašem knjigovodstvenom programu; ovde pripremate interni obračun i pratite uplate.",
@@ -148,7 +148,7 @@ const LABELS = {
     noAccessHint: "Zatražite od administratora pravo Billing.", readOnly: "Samo pregled — obračune vidite, ali ih ne menjate.",
   },
   sk: {
-    pageTitle: "Klienti / Billing Overview",
+    pageTitle: "Billing Overview",
     pageSubtitle: "Interný B2B výpočet pre externú fakturáciu a sledovanie platieb klientov",
     tabBilling: "Billing Overview", tabClients: "Klienti",
     boundary: "Teamora nevystavuje faktúry. Faktúry sa vytvárajú, posielajú a účtujú vo vašom účtovnom programe; tu pripravujete interný výpočet a sledujete platby.",

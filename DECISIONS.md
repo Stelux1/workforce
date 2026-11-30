@@ -154,3 +154,6 @@ Svaki sat ide u jednu konačnu vrstu: praznik u subotu/nedelju = **praznik viken
 - **Dugmad:** stranice sakrivaju dodaj/izmeni/obriši/uvoz kad korisnik nema pravo za izmenu (Zaposleni, detalj radnika, Dokumenti, Prisustvo, Zadaci, Odsustva, Dobavljači, Projekti, detalj projekta, Satnice); `/employees/new|edit` bez `employees.manage` → „Nemate pristup".
 - **Svesno ograničenje:** `view.*` nije RLS — podatke tih tabela korisnik i dalje čita kroz API koliko mu dozvoljavaju uloga i projekti (npr. radnike za unos sati). Izmene i poverljivo (tarife, lični podaci, novac) sprovodi baza.
 **Ne menjati:** kreiranje naloga samo za admina i samo kroz `admin_create_user`; svaki nov kod prava mora u `PERMISSION_MATRIX` (test to proverava).
+
+## D32 — Vendors i Billing Overview odvojeni (2026-11-30, Luka)
+Dosadašnji Clients direktorijum iz Payroll-a prelazi u Staff Management → Vendors, sa nazivom Vendor u listi i formi. Postojeći Client ID-evi, veze sa projektima, prava billing.manage/rates.view_* i obračuni ostaju isti. Payroll → Billing Overview prikazuje samo obračun; stari link `?tab=clients` vodi na Vendors. Postojeća zasebna evidencija podizvođača (Vendor entitet, angažmani, ugovori, CSV uvoz) ostaje dostupna u kartici „Worker suppliers“; ne spajamo dve različite evidencije niti migriramo podatke.

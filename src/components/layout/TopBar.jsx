@@ -62,11 +62,11 @@ function GlobalSearch() {
           .map((p) => ({ id: p.id, title: p.name, sub: p.client_name || p.project_number, to: `/projects/${p.id}` })),
       },
       {
-        key: "cli", label: NL.Clients, icon: Building2,
+        key: "cli", label: NL.Vendors, icon: Building2,
         rows: clients
           .filter((c) => has(c.name, c.contact_name, c.email))
           .slice(0, MAX_PER_GROUP)
-          .map((c) => ({ id: c.id, title: c.name, sub: c.contact_name, to: "/clients" })),
+          .map((c) => ({ id: c.id, title: c.name, sub: c.contact_name, to: "/vendors" })),
       },
     ].filter((g) => g.rows.length);
   }, [term, employees, projects, clients, NL]);
