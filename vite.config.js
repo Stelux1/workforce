@@ -10,9 +10,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        assetFileNames: ({ names }) => names.includes("eng.traineddata.gz")
-          ? "assets/ocr/eng.traineddata.gz"
-          : "assets/[name]-[hash][extname]",
+        // Shipvela's SPA rewrites serve only known static extensions.
+        assetFileNames: ({ names }) => {
+          if (names.includes("eng.traineddata.gz")) return "assets/ocr/[name]-[hash].txt";
+          if (names.includes("pdf.worker.min.mjs")) return "assets/[name]-[hash].js";
+          return "assets/[name]-[hash][extname]";
+        },
       },
     },
   },

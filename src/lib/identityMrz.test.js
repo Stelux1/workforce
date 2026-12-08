@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { parseIdentityMrz } from "./identityMrz";
+import { parseIdentityMrz, repairMrzScan } from "./identityMrz";
 
 const today = new Date("2026-12-08T12:00:00Z");
 const passport = [
@@ -26,4 +26,13 @@ it("puts a foreign card number in the foreign fields and leaves existing card ty
   });
   expect(parseIdentityMrz(card, "local", today)).toHaveProperty("id_card_number", "D23145890");
   expect(parseIdentityMrz(card, "passport", today)).toEqual({});
+});
+
+it("repairs filler noise in a photo and leaves ambiguous leading 1/L for manual entry", () => {
+  const scan = "P<UTOERIKSSON<<ANNA<MARIALKLLLLLLLLLLLLLLLLLL\n1898902C36UTO7408122F1204159ZE184226B<<<<<10";
+  const options = { repairDocumentNumber: true };
+  expect(parseIdentityMrz(repairMrzScan(scan, "passport"), "passport", today, options))
+    .toEqual({ first_name: "ANNA MARIA", last_name: "ERIKSSON", date_of_birth: "1974-08-12", passport_expiry: "2012-04-15" });
+  const valid = "P<UTOERIKSSON<<WILL<<<<<<<<<<<<<<<<<<<<<<<<<";
+  expect(repairMrzScan(valid, "passport")).toBe(valid);
 });

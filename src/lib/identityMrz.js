@@ -20,7 +20,38 @@ function dateFromMrz(value, kind, today) {
   return iso;
 }
 
-export function parseIdentityMrz(text, documentKind, today = new Date()) {
+// OCR can confuse the MRZ filler glyph with K/L. Only repair long trailing runs
+// on name rows, where padding is expected and the result is shown for review.
+export function repairMrzScan(text, documentKind) {
+  return text.split(/\r?\n/).map((raw) => {
+    const line = raw.toUpperCase().replace(/[«‹]/g, "<").replace(/\s/g, "");
+    const passportName = documentKind === "passport" && /^P[A-Z<][A-Z]{3}[A-Z<]*<</.test(line);
+    const cardName = documentKind !== "passport" && /^[A-Z]+<<[A-Z<]+$/.test(line);
+    if (!passportName && !cardName) return line;
+    const length = passportName ? 44 : 30;
+    const trimmed = line.replace(/[KL]{6,}$/, "");
+    return trimmed !== line && trimmed.length < length ? trimmed.padEnd(length, "<") : line;
+  }).join("\n");
+}
+
+function readableNumber(value, digit, repair) {
+  // Both L and 1 have the same checksum contribution. OCR can confuse
+  // them at the start of an alphanumeric number, so leave it for review.
+  if (repair && /^[1L](?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])/.test(value)) return undefined;
+  if (check(value, digit)) return value.replace(/<+$/, "");
+  if (!repair || !/^\d$/.test(digit)) return undefined;
+  const confusions = { 0: "O", O: "0", 1: "IL", I: "1L", L: "1I", 2: "Z", Z: "2", 5: "S", S: "5", 8: "B", B: "8" };
+  const matches = new Set();
+  for (const [index, character] of [...value].entries()) {
+    for (const candidate of confusions[character] || "") {
+      const corrected = value.slice(0, index) + candidate + value.slice(index + 1);
+      if (check(corrected, digit)) matches.add(corrected.replace(/<+$/, ""));
+    }
+  }
+  return matches.size === 1 ? matches.values().next().value : undefined;
+}
+
+export function parseIdentityMrz(text, documentKind, today = new Date(), { repairDocumentNumber = false } = {}) {
   const lines = text.toUpperCase().split(/\r?\n/).map((line) => line.replace(/\s/g, ""));
   for (let i = 0; i < lines.length; i++) {
     const first = lines[i];
@@ -46,7 +77,7 @@ export function parseIdentityMrz(text, documentKind, today = new Date()) {
       first_name: name(given),
       last_name: name(family),
       date_of_birth: check(birth, birthDigit) ? dateFromMrz(birth, "birth", today) : undefined,
-      [`${prefix}_number`]: check(id, idDigit) ? id.replace(/<+$/, "") : undefined,
+      [`${prefix}_number`]: readableNumber(id, idDigit, repairDocumentNumber),
       [`${prefix}_expiry`]: check(expires, expiresDigit) ? dateFromMrz(expires, "expiry", today) : undefined,
       jmbg: first.slice(2, 5) === "SRB" && personalNumber && jmbgValid(personalNumber) ? personalNumber : undefined,
     };

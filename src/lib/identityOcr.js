@@ -2,22 +2,45 @@ import workerPath from "tesseract.js/dist/worker.min.js?url";
 import corePath from "tesseract.js-core/tesseract-core-lstm.wasm.js?url";
 import modelPath from "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz?url";
 import { createWorker } from "tesseract.js";
-import { parseIdentityMrz } from "./identityMrz";
+import { parseIdentityMrz, repairMrzScan } from "./identityMrz";
 
 export async function readIdentityDocument(file, kind) {
   if (file.size > 15 * 1024 * 1024) throw new Error("file-size");
   const absolute = (path) => new URL(path, window.location.href).href;
   let worker;
   const readImage = async (image) => {
-    worker ??= await createWorker("eng", 1, {
-      langPath: new URL(".", absolute(modelPath)).href,
-      workerPath: absolute(workerPath),
-      corePath: absolute(corePath),
-      workerBlobURL: false,
-      cacheMethod: "none",
-    });
+    if (!worker) {
+      const model = absolute(modelPath);
+      const directory = new URL(".", model).href;
+      const expected = new URL("eng.traineddata.gz", directory).href;
+      // Tesseract builds the language-file name internally. Serve its bundled
+      // bytes from a static extension supported by the production host.
+      const source = `
+        const originalFetch = self.fetch.bind(self);
+        self.fetch = (url, options) => originalFetch(
+          url === ${JSON.stringify(expected)} ? ${JSON.stringify(model)} : url, options
+        );
+        importScripts(${JSON.stringify(absolute(workerPath))});
+      `;
+      const bootstrap = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+      try {
+        worker = await new Promise((resolve, reject) => {
+          createWorker("eng", 1, {
+            langPath: directory,
+            workerPath: bootstrap,
+            corePath: absolute(corePath),
+            workerBlobURL: false,
+            cacheMethod: "none",
+            errorHandler: reject,
+          }, { load_system_dawg: "0", load_freq_dawg: "0" }).then(resolve, reject);
+        });
+      } finally {
+        URL.revokeObjectURL(bootstrap);
+      }
+      await worker.setParameters({ tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<", tessedit_pageseg_mode: "6" });
+    }
     const { data } = await worker.recognize(image);
-    return parseIdentityMrz(data.text, kind);
+    return parseIdentityMrz(repairMrzScan(data.text, kind), kind, new Date(), { repairDocumentNumber: true });
   };
 
   try {
