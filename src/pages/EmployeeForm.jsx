@@ -1,3 +1,4 @@
+import IdentityDocumentImport from "@/components/employees/IdentityDocumentImport";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
@@ -25,6 +26,8 @@ export default function EmployeeForm() {
   const queryClient = useQueryClient();
   const T = useT();
   const { isAdmin, can } = useAuth();
+  const canEditPrivate = can("employees.private.edit");
+  const canReadPrivate = can("employees.private.view");
   const urlParams = new URLSearchParams(window.location.search);
   const editId = urlParams.get("id");
 
@@ -61,9 +64,12 @@ export default function EmployeeForm() {
       editId
         ? base44.entities.Employee.update(editId, data)
         : base44.entities.Employee.create(data),
-    onSuccess: () => {
+    onSuccess: (employee) => {
       photoUpload.commit();
       queryClient.invalidateQueries({ queryKey: ["employees"] });
+      queryClient.setQueryData(["employee", employee.id], [employee]);
+      queryClient.invalidateQueries({ queryKey: ["employee-detail", employee.id] });
+      queryClient.invalidateQueries({ queryKey: ["employees-for-id"] });
       toast.success(T("Employee saved"));
       navigate("/employees");
     },
@@ -118,7 +124,7 @@ export default function EmployeeForm() {
       toast.error(T("Please fill in all required fields"));
       return;
     }
-    if (!isAdmin) {
+    if (!canEditPrivate || (editId && !canReadPrivate)) {
       saveMutation.mutate(form);
       return;
     }
@@ -134,14 +140,18 @@ export default function EmployeeForm() {
     { title: T("Personal Information"), icon: User, content: <PersonalInfoFields form={form} setForm={setForm} /> },
     { title: T("Contact Information"), icon: Phone, content: <ContactInfoFields form={form} setForm={setForm} /> },
     { title: T("Employment Information"), icon: Briefcase, content: <EmploymentInfoFields form={form} setForm={setForm} /> },
-    ...(isAdmin ? [
-      { title: T("Financial Information"), icon: Landmark, content: <FinancialInfoFields form={form} setForm={setForm} /> },
+    ...(canEditPrivate && (!editId || canReadPrivate) ? [
+      { title: T("Financial Information"), icon: Landmark, content: <FinancialInfoFields form={form} setForm={setForm} canEditSalary={can("payroll.view")} /> },
       {
         title: T("ID Documents"),
         icon: IdCard,
         content: (
           <>
-            {editId && <LegacyPayrollNotice employee={existing?.[0]} className="mb-4" />}
+            {editId && isAdmin && <LegacyPayrollNotice employee={existing?.[0]} className="mb-4" />}
+            <IdentityDocumentImport onRead={(fields) => setForm((previous) => ({
+              ...previous,
+              ...Object.fromEntries(Object.entries(fields).filter(([key]) => !previous[key])),
+            }))} />
             <PrivateInfoFields form={form} setForm={setForm} />
           </>
         ),

@@ -51,6 +51,8 @@ export const EMPLOYEE_FIELDS = [
   { key: "id_card_number", label: "ID Card Number", private: true, aliases: ["Broj lične karte", "Lična karta", "ID card"] },
   { key: "id_card_expiry", label: "ID Card Expiry", type: "date", private: true, aliases: ["Važenje lične karte", "Lična karta važi do", "ID card expiry date"] },
   { key: "passport_number", label: "Passport Number", private: true, aliases: ["Broj pasoša", "Pasoš", "Passport"] },
+  { key: "foreign_id_card_number", label: "Foreign ID Card Number", private: true, aliases: ["Broj strane lične karte"] },
+  { key: "foreign_id_card_expiry", label: "Foreign ID Card Expiry", type: "date", private: true, aliases: ["Važenje strane lične karte"] },
   { key: "passport_expiry", label: "Passport Expiry", type: "date", private: true, aliases: ["Važenje pasoša", "Pasoš važi do", "Passport expiry date"] },
   { key: "bank_name", label: "Bank Name", private: true, aliases: ["Banka", "Naziv banke", "Bank"] },
   { key: "iban", label: "IBAN", private: true, aliases: ["Broj računa", "Tekući račun", "Račun", "Account number"] },

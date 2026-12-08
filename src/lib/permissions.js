@@ -112,7 +112,8 @@ export const PERMISSION_MATRIX = Object.freeze([
       P.EMPLOYEES_PRIVATE_VIEW, P.EMPLOYEES_PRIVATE_EDIT),
     area("engagement", lbl("Engagement history (payee)", "Istorija angažovanja (primalac isplate)", "História pracovných vzťahov"),
       null, P.ENGAGEMENT_MANAGE),
-    area("vendors", lbl("Vendors", "Dobavljači", "Dodávatelia"), P.VIEW_VENDORS, P.VENDORS_MANAGE),
+    area("vendors", lbl("Vendors", "Dobavljači", "Dodávatelia"), P.VIEW_VENDORS, null),
+    area("vendorSuppliers", lbl("Worker suppliers and contracts", "Podizvođači i ugovori", "Subdodávatelia a zmluvy"), null, P.VENDORS_MANAGE),
     area("documents", lbl("Documents", "Dokumenti", "Dokumenty"), P.VIEW_DOCUMENTS, P.DOCUMENTS_MANAGE, null,
       [x(P.DOCUMENTS_VIEW_SENSITIVE, lbl("Sensitive files", "Osetljivi fajlovi", "Citlivé súbory"))]),
     area("onboarding", lbl("Onboarding packages", "Onboarding paketi", "Onboarding balíky"), null, P.ONBOARDING_MANAGE, null,
@@ -139,7 +140,7 @@ export const PERMISSION_MATRIX = Object.freeze([
       [x(P.RATES_VIEW_B2C, lbl("B2C: labour cost and worker pay", "B2C: trošak rada i isplata radniku", "B2C: náklady práce"))]),
     area("payroll", lbl("Payroll, payables and payments", "Obračun, obaveze i isplate", "Mzdy, záväzky a platby"), P.PAYROLL_VIEW, P.PAYROLL_MANAGE, null,
       [x(P.PAYMENTS_RECORD, lbl("Record payments", "Unos isplata", "Zadávanie platieb"))]),
-    area("clients", lbl("Clients / Billing Overview", "Klijenti / Billing Overview", "Klienti / Billing Overview"), P.VIEW_CLIENTS, P.BILLING_MANAGE, null,
+    area("clients", lbl("Billing Overview and vendor directory", "Billing Overview i imenik dobavljača", "Billing Overview a adresár dodávateľov"), P.VIEW_CLIENTS, P.BILLING_MANAGE, null,
       [x(P.BILLING_VIEW, lbl("Billing amounts and client payments", "Iznosi fakturisanja i uplate", "Sumy fakturácie a platby"))]),
     area("financialReports", lbl("Financial reports and KPIs", "Finansijski izveštaji i KPI", "Finančné prehľady a KPI"), P.REPORTS_FINANCIAL, null),
   ] },
@@ -230,7 +231,7 @@ export const PERMISSION_LABELS = Object.freeze({
   [P.VIEW_ASSIGNMENTS]: { en: "Project Assignments", rs: "Angažmani na projektima", sk: "Pridelenia na projektoch" },
   [P.VIEW_WORKFORCE]: { en: "Workforce Planning", rs: "Planiranje radne snage", sk: "Plánovanie pracovnej sily" },
   [P.VIEW_TIMESHEETS]: { en: "Timesheets", rs: "Radni sati", sk: "Pracovné výkazy" },
-  [P.VIEW_CLIENTS]: { en: "Clients / Billing Overview", rs: "Klijenti / Billing Overview", sk: "Klienti / Billing Overview" },
+  [P.VIEW_CLIENTS]: { en: "Billing Overview", rs: "Billing Overview", sk: "Billing Overview" },
 });
 
 const toSet = (perms) => (perms instanceof Set ? perms : new Set(Array.isArray(perms) ? perms : []));

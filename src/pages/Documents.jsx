@@ -12,7 +12,7 @@ import { useUnsavedUpload } from "@/lib/useUnsavedUpload";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { parseISO } from "date-fns";
 import { formatDate, longDatePattern } from "@/lib/dateFormat";
-import { documentCategoryLabel, documentTypeOptions, useDocumentTypes, useMyPermissions } from "@/lib/documentCategories";
+import { documentCategoryLabel, documentTitleFor, documentTypeOptions, needsCustomTitle, useDocumentTypes, useMyPermissions } from "@/lib/documentCategories";
 import { useAuth } from "@/lib/AuthContext";
 import { Switch } from "@/components/ui/switch";
 import DocumentTypesDialog from "@/components/documents/DocumentTypesDialog";
@@ -106,7 +106,8 @@ export default function Documents() {
   };
 
   const handleSave = () => {
-    if (!form.employee_id || !form.title || !form.category) {
+    const title = documentTitleFor(form, lang, docTypes);
+    if (!form.employee_id || !form.category || !title) {
       toast.error(t("Please fill in all required fields"));
       return;
     }
@@ -114,7 +115,7 @@ export default function Documents() {
       toast.error(L("The issue date can't be after the expiration date.", "Datum izdavanja ne može biti posle datuma isteka.", "Dátum vydania nemôže byť po dátume platnosti."));
       return;
     }
-    createMutation.mutate(form);
+    createMutation.mutate({ ...form, title });
   };
 
   const getEmployeeName = (id) => {
@@ -321,10 +322,6 @@ export default function Documents() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="doc-title">{t("Title *")}</Label>
-              <Input id="doc-title" value={form.title || ""} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="doc-category">{t("Category *")}</Label>
               <Select value={form.category || ""} onValueChange={(v) => setForm((p) => ({ ...p, category: v }))}>
                 <SelectTrigger id="doc-category"><SelectValue placeholder={t("Select category")} /></SelectTrigger>
@@ -335,6 +332,12 @@ export default function Documents() {
                 </SelectContent>
               </Select>
             </div>
+            {needsCustomTitle(form.category) && (
+              <div className="space-y-2">
+                <Label htmlFor="doc-title">{t("Title *")}</Label>
+                <Input id="doc-title" autoFocus placeholder={L("Which document is this?", "Koji je ovo dokument?", "O aký dokument ide?")} value={form.title || ""} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="doc-issue">{L("Issue Date", "Datum izdavanja", "Dátum vydania")}</Label>

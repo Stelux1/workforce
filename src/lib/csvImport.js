@@ -113,8 +113,9 @@ export function csvCell(value) {
   return /[",;\n\r\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** CSV tekst sa BOM-om (Excel ga tada ispravno čita sa dijakriticima). */
-export function toCsv(rows, delimiter = ",") {
+/** CSV tekst sa BOM-om (Excel ga tada ispravno čita sa dijakriticima). Podrazumevani separator je `;`
+ * (regionalna podešavanja korisnika, Luka 25.11.2026); uvoz i dalje prepoznaje i `,`. */
+export function toCsv(rows, delimiter = ";") {
   return BOM + rows.map((r) => r.map(csvCell).join(delimiter)).join("\r\n") + "\r\n";
 }
 

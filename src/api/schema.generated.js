@@ -211,7 +211,6 @@ export const TABLE_COLUMNS = {
   "employee_private": [
     "employee_id",
     "jmbg",
-    "foreign_personal_number",
     "id_card_number",
     "id_card_expiry",
     "passport_number",
@@ -233,7 +232,10 @@ export const TABLE_COLUMNS = {
     "holiday_rate",
     "rate_basis",
     "work_fraction",
-    "updated_date"
+    "updated_date",
+    "foreign_personal_number",
+    "foreign_id_card_number",
+    "foreign_id_card_expiry"
   ],
   "employee_private_money": [
     "employee_id",

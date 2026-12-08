@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import * as XLSX from "xlsx";
 import { format } from "date-fns";
 import { WEEKDAY_LABELS, formatHours } from "@/lib/timesheetReport";
-import { openPdfInNewWindow, preparePdfWindow } from "@/lib/openPdf";
+import { showPdf } from "@/lib/pdfWindow";
 
 const DEJAVU = {
   normal: "https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf",
@@ -80,239 +80,319 @@ export function exportReportExcel({ report, columns, headGroups, viewMode, meta 
 }
 
 /* ─────────────────────────  PDF  ───────────────────────── */
+// Izgled po uzorku „Teamora_Timesheet_Report.pdf" (Luka, 25.11.2026): A4 položeno, zaglavlje Teamora | Timesheet Report,
+// ID · Employee · dani po nedeljama · Total hours desno, osenčen vikend, grupe po firmi sa međuzbirom, legenda i broj strane.
+// PDF se otvara u novom prozoru (src/lib/pdfWindow.js) radi štampe ili čuvanja.
 
-export async function exportReportPDF({ report, columns, headGroups, viewMode, meta }) {
-  const popup = preparePdfWindow();
+const DAY2 = {
+  en: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  rs: ["Po", "Ut", "Sr", "Če", "Pe", "Su", "Ne"],
+  sk: ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"],
+};
+
+const C = {
+  brand: [92, 45, 170],
+  ink: [33, 33, 43],
+  muted: [110, 112, 122],
+  faint: [150, 152, 160],
+  grid: [221, 221, 227],
+  week: [150, 150, 160],
+  border: [120, 120, 130],
+  weekend: [242, 242, 245],
+};
+
+export async function loadPdfFonts(doc) {
+  const [nrm, bld] = await Promise.all([fetchBase64(DEJAVU.normal), fetchBase64(DEJAVU.bold)]);
+  if (!nrm || !bld) return "helvetica";
+  doc.addFileToVFS("DejaVuSans.ttf", nrm);
+  doc.addFont("DejaVuSans.ttf", "DejaVuSans", "normal");
+  doc.addFileToVFS("DejaVuSans-Bold.ttf", bld);
+  doc.addFont("DejaVuSans-Bold.ttf", "DejaVuSans", "bold");
+  return "DejaVuSans";
+}
+
+export async function exportReportPDF({ report, columns, viewMode, meta, win }) {
   const L = meta.labels;
   const lang = ["rs", "sk"].includes(meta.lang) ? meta.lang : "en";
-  const days = WEEKDAY_LABELS[lang] || WEEKDAY_LABELS.en;
+  const days = DAY2[lang];
+  const daily = viewMode === "daily";
 
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const [nrm, bld] = await Promise.all([fetchBase64(DEJAVU.normal), fetchBase64(DEJAVU.bold)]);
-  let font = "helvetica";
-  if (nrm && bld) {
-    doc.addFileToVFS("DejaVuSans.ttf", nrm);
-    doc.addFont("DejaVuSans.ttf", "DejaVuSans", "normal");
-    doc.addFileToVFS("DejaVuSans-Bold.ttf", bld);
-    doc.addFont("DejaVuSans-Bold.ttf", "DejaVuSans", "bold");
-    font = "DejaVuSans";
-  }
+  const font = await loadPdfFonts(doc);
 
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const ML = 10;
   const MR = 10;
-  const MT = 10;
-  const MB = 14;
+  const FOOT = 14; // prostor za podnožje strane
+  const tableW = W - ML - MR;
 
-  const FIXED = [
-    { w: 12, label: L.no, align: "left" },
-    { w: 54, label: L.employee, align: "left" },
-    { w: 16, label: L.total, align: "right" },
-  ];
-  const fixedW = FIXED.reduce((s, f) => s + f.w, 0);
-  const colW = viewMode === "daily" ? 8.5 : 13;
-  const perPage = Math.max(1, Math.floor((W - ML - MR - fixedW) / colW));
+  const ID_W = 17;
+  const TOTAL_W = 16;
+  const NAME_MIN = 36;
+  const COL_MIN = daily ? 6.8 : 14;
+  const COL_MAX = daily ? 12 : 30;
+  const avail = tableW - ID_W - TOTAL_W - NAME_MIN;
+  const perPage = Math.max(1, Math.floor(avail / COL_MIN));
 
   const chunks = [];
   for (let i = 0; i < columns.length; i += perPage) chunks.push(columns.slice(i, i + perPage));
   if (chunks.length === 0) chunks.push([]);
 
-  let y = MT;
-  let chunk = [];
-
-  const setF = (bold, size) => {
+  const setF = (bold, size, color = C.ink) => {
     doc.setFont(font, bold ? "bold" : "normal");
     doc.setFontSize(size);
+    doc.setTextColor(...color);
   };
-  const tableRight = () => ML + fixedW + chunk.length * colW;
+  const line = (x1, y1, x2, y2, color, w) => {
+    doc.setDrawColor(...color);
+    doc.setLineWidth(w);
+    doc.line(x1, y1, x2, y2);
+  };
+  const fit = (txt, maxW, bold, size) => {
+    let str = String(txt ?? "");
+    setF(bold, size);
+    if (doc.getTextWidth(str) <= maxW) return str;
+    while (str.length > 1 && doc.getTextWidth(str + "…") > maxW) str = str.slice(0, -1);
+    return str + "…";
+  };
+  const hours = (v) => (v === null || v === undefined || v === 0 ? null : formatHours(v));
 
-  const fitSize = (txt, maxW, size) => {
-    setF(false, size);
-    let s = size;
-    while (s > 4.6 && doc.getTextWidth(String(txt)) > maxW) {
-      s -= 0.3;
-      doc.setFontSize(s);
-    }
-    return s;
+  // Geometrija trenutnog dela kolona (chunk).
+  let chunk = [];
+  let colW = COL_MIN;
+  let nameW = NAME_MIN;
+  let xCols = 0;
+  let xTotal = 0;
+  const layout = (ch) => {
+    chunk = ch;
+    const n = Math.max(1, ch.length);
+    colW = Math.min(COL_MAX, Math.max(COL_MIN, (tableW - ID_W - TOTAL_W - NAME_MIN) / n));
+    nameW = tableW - ID_W - TOTAL_W - colW * ch.length;
+    xCols = ML + ID_W + nameW;
+    xTotal = xCols + colW * ch.length;
   };
+  const colX = (i) => xCols + i * colW;
+  const weekStartsAt = (i) => i > 0 && (chunk[i].isoWeek !== chunk[i - 1].isoWeek || chunk[i].isoYear !== chunk[i - 1].isoYear);
+
+  let y = 0;
+  let tableTop = 0;
+  let segments = []; // [y0, y1] delovi tabele sa vertikalnim linijama (redovi grupa ih nemaju)
+  let segStart = null;
 
   const drawDocHeader = () => {
-    setF(true, 13);
-    doc.setTextColor(30, 33, 40);
-    doc.text(L.reportTitle, ML, MT + 5);
-    setF(false, 8);
-    doc.setTextColor(105, 108, 115);
-    doc.text(`${L.vendor}: ${meta.vendorLabel}`, ML, MT + 10.5);
-    doc.text(`${L.range}: ${meta.periodLabel}`, ML, MT + 14.6);
-    doc.text(`${L.generated}: ${meta.generatedAt}`, W - MR, MT + 5, { align: "right" });
-    doc.setDrawColor(196, 176, 140);
-    doc.setLineWidth(0.4);
-    doc.line(ML, MT + 17.5, W - MR, MT + 17.5);
-    y = MT + 21;
+    const top = 10;
+    setF(true, 19, C.brand);
+    doc.text("Teamora", ML, top + 7);
+    const bw = doc.getTextWidth("Teamora");
+    setF(true, 19, C.ink);
+    doc.text(`  |  ${L.pdfName}`, ML + bw, top + 7);
+    setF(false, 8, C.muted);
+    doc.text(`${L.generated}: ${meta.generatedAt}`, W - MR, top + 14, { align: "right" });
+    setF(true, 10.5, C.ink);
+    doc.text(`${L.range}: ${meta.periodLabel}`, ML, top + 14);
+    setF(false, 9, C.ink);
+    doc.text(`${L.vendor}: ${meta.vendorLabel}`, ML, top + 20);
+    doc.text(`${L.project}: ${meta.projectLabel}`, W - MR, top + 20, { align: "right" });
+    line(ML, top + 23.5, W - MR, top + 23.5, C.faint, 0.3);
+    y = top + 30;
   };
 
   const drawTableHeader = () => {
-    doc.setDrawColor(219, 214, 205);
-    doc.setLineWidth(0.2);
-    const h1 = viewMode === "daily" ? 6 : 9;
-    const h2 = viewMode === "daily" ? 8 : 0;
-    const total = h1 + h2;
-
-    let x = ML;
-    doc.setFillColor(240, 236, 228);
-    FIXED.forEach((f) => {
-      doc.rect(x, y, f.w, total, "FD");
-      setF(true, 7);
-      doc.setTextColor(70, 58, 42);
-      const tx = f.align === "right" ? x + f.w - 1.5 : x + 1.5;
-      doc.text(f.label, tx, y + total / 2 + 1.2, f.align === "right" ? { align: "right" } : undefined);
-      x += f.w;
-    });
-
-    if (viewMode === "daily") {
-      let i = 0;
-      while (i < chunk.length) {
-        const c = chunk[i];
-        let count = 1;
-        while (
-          i + count < chunk.length &&
-          chunk[i + count].isoWeek === c.isoWeek &&
-          chunk[i + count].isoYear === c.isoYear
-        ) {
-          count++;
-        }
-        const w = count * colW;
-        doc.setFillColor(232, 226, 214);
-        doc.rect(x, y, w, h1, "FD");
-        setF(true, 6.5);
-        doc.setTextColor(70, 58, 42);
-        doc.text(`${L.week}${String(c.isoWeek).padStart(2, "0")}`, x + w / 2, y + h1 - 1.8, { align: "center" });
-        x += w;
-        i += count;
-      }
-
-      let dx = ML + fixedW;
-      chunk.forEach((c) => {
-        if (c.isWeekend) doc.setFillColor(253, 246, 233);
-        else doc.setFillColor(255, 255, 255);
-        doc.rect(dx, y + h1, colW, h2, "FD");
-        setF(true, 5.6);
-        doc.setTextColor(60, 60, 60);
-        doc.text(days[c.dow], dx + colW / 2, y + h1 + 3.4, { align: "center" });
-        setF(false, 5.4);
-        doc.setTextColor(110, 110, 110);
-        doc.text(format(c.date, "dd.MM"), dx + colW / 2, y + h1 + 6.8, { align: "center" });
-        dx += colW;
-      });
-    } else {
-      let dx = ML + fixedW;
-      chunk.forEach((c) => {
-        doc.setFillColor(255, 255, 255);
-        doc.rect(dx, y, colW, h1, "FD");
-        setF(true, 6.2);
-        doc.setTextColor(60, 60, 60);
-        doc.text(`${L.week}${String(c.isoWeek).padStart(2, "0")}`, dx + colW / 2, y + 3.8, { align: "center" });
-        setF(false, 5.2);
-        doc.setTextColor(110, 110, 110);
-        const first = c.dates[0].date;
-        const last = c.dates[c.dates.length - 1].date;
-        doc.text(`${format(first, "dd.MM")}-${format(last, "dd.MM")}`, dx + colW / 2, y + 7.2, { align: "center" });
-        dx += colW;
+    tableTop = y;
+    const h1 = daily ? 8 : 0;
+    const h2 = daily ? 9 : 12;
+    const hh = h1 + h2;
+    // vikend senka u zaglavlju
+    if (daily) {
+      chunk.forEach((c, i) => {
+        if (!c.isWeekend) return;
+        doc.setFillColor(...C.weekend);
+        doc.rect(colX(i), y + h1, colW, h2, "F");
       });
     }
-    y += total;
+    setF(true, 8.5, C.ink);
+    doc.text(L.idCol, ML + 2, y + hh / 2 + 1.2);
+    doc.text(L.employee, ML + ID_W + 2.5, y + hh / 2 + 1.2);
+    setF(true, 8.5, C.ink);
+    doc.text(L.totalCol, xTotal + TOTAL_W / 2, y + hh / 2 - 0.4, { align: "center" });
+    setF(false, 7.5, C.muted);
+    doc.text(L.hoursCol, xTotal + TOTAL_W / 2, y + hh / 2 + 3.4, { align: "center" });
+
+    if (daily) {
+      // nedelje
+      let i = 0;
+      while (i < chunk.length) {
+        let n = 1;
+        while (i + n < chunk.length && !weekStartsAt(i + n)) n += 1;
+        setF(true, 9, C.ink);
+        doc.text(`${L.week}${String(chunk[i].isoWeek).padStart(2, "0")}`, colX(i) + (n * colW) / 2, y + 5.5, { align: "center" });
+        i += n;
+      }
+      line(xCols, y + h1, xTotal, y + h1, C.grid, 0.2);
+      chunk.forEach((c, k) => {
+        const cx = colX(k) + colW / 2;
+        setF(false, 6.3, C.muted);
+        doc.text(days[c.dow], cx, y + h1 + 3.4, { align: "center" });
+        setF(true, 8, C.ink);
+        doc.text(format(c.date, "dd"), cx, y + h1 + 7.4, { align: "center" });
+      });
+    } else {
+      chunk.forEach((c, k) => {
+        const cx = colX(k) + colW / 2;
+        setF(true, 8.5, C.ink);
+        doc.text(`${L.week}${String(c.isoWeek).padStart(2, "0")}`, cx, y + 5, { align: "center" });
+        setF(false, 6.3, C.muted);
+        const first = c.dates[0].date;
+        const last = c.dates[c.dates.length - 1].date;
+        doc.text(`${format(first, "dd.MM")}–${format(last, "dd.MM")}`, cx, y + 9, { align: "center" });
+      });
+    }
+    // vertikale zaglavlja (dani samo u donjem redu, nedelje kroz oba)
+    line(ML + ID_W, y, ML + ID_W, y + hh, C.grid, 0.2);
+    line(xCols, y, xCols, y + hh, C.border, 0.3);
+    chunk.forEach((_, k) => {
+      if (k === 0) return;
+      if (!daily || weekStartsAt(k)) line(colX(k), y, colX(k), y + hh, C.week, 0.3);
+      else line(colX(k), y + h1, colX(k), y + hh, C.grid, 0.2);
+    });
+    line(xTotal, y, xTotal, y + hh, C.border, 0.3);
+    y += hh;
+    line(ML, y, W - MR, y, C.border, 0.35);
+    segStart = null;
   };
 
-  const newPage = () => {
+  const openSeg = () => { if (segStart === null) segStart = y; };
+  const closeSeg = () => {
+    if (segStart !== null && y > segStart) segments.push([segStart, y]);
+    segStart = null;
+  };
+
+  const finishTable = () => {
+    closeSeg();
+    segments.forEach(([a, b]) => {
+      line(xCols, a, xCols, b, C.border, 0.3);
+      chunk.forEach((_, k) => {
+        if (k === 0) return;
+        if (daily && !weekStartsAt(k)) line(colX(k), a, colX(k), b, C.grid, 0.2);
+        else line(colX(k), a, colX(k), b, C.week, 0.3);
+      });
+      line(xTotal, a, xTotal, b, C.border, 0.3);
+    });
+    segments = [];
+    doc.setDrawColor(...C.border);
+    doc.setLineWidth(0.35);
+    doc.rect(ML, tableTop, tableW, y - tableTop, "S");
+  };
+
+  const ensure = (h) => {
+    if (y + h <= H - FOOT - 2) return;
+    finishTable();
     doc.addPage();
     drawDocHeader();
     drawTableHeader();
   };
 
-  const drawRow = (h, values, opts = {}) => {
-    if (y + h > H - MB) newPage();
-    if (opts.fill) {
-      doc.setFillColor(opts.fill[0], opts.fill[1], opts.fill[2]);
-      doc.rect(ML, y, tableRight() - ML, h, "F");
-    }
-    doc.setDrawColor(232, 228, 220);
-    doc.setLineWidth(0.15);
-    doc.line(ML, y + h, tableRight(), y + h);
-
-    let x = ML;
-    FIXED.forEach((f, i) => {
-      const val = values[i];
-      if (val !== "" && val !== null && val !== undefined) {
-        const maxW = f.w - 3;
-        let size = opts.size || 7;
-        if (i === 1) size = fitSize(val, maxW, opts.size || 7);
-        setF(opts.bold, size);
-        doc.setTextColor(45, 42, 38);
-        const tx = f.align === "right" ? x + f.w - 1.5 : x + 1.5;
-        doc.text(String(val), tx, y + h / 2 + 1.2, f.align === "right" ? { align: "right" } : undefined);
-      }
-      x += f.w;
-    });
-
+  const weekendShade = (h) => {
+    if (!daily) return;
     chunk.forEach((c, i) => {
-      const val = values[3 + i];
-      if (val !== "" && val !== null && val !== undefined) {
-        setF(opts.bold, 6.6);
-        doc.setTextColor(60, 60, 65);
-        doc.text(String(val), x + colW / 2, y + h / 2 + 1.2, { align: "center" });
-      }
-      x += colW;
+      if (!c.isWeekend) return;
+      doc.setFillColor(...C.weekend);
+      doc.rect(colX(i), y, colW, h, "F");
     });
-
-    y += h;
   };
 
+  const drawValues = (cells, total, h, bold) => {
+    chunk.forEach((_, i) => {
+      const v = hours(cells[i]);
+      const cx = colX(i) + colW / 2;
+      if (v === null) {
+        setF(false, 7, C.faint);
+        doc.text("–", cx, y + h / 2 + 1.2, { align: "center" });
+      } else {
+        setF(bold, 7.8, C.ink);
+        doc.text(v, cx, y + h / 2 + 1.3, { align: "center" });
+      }
+    });
+    setF(true, bold ? 10 : 9.5, C.ink);
+    doc.text(hours(total) ?? "–", xTotal + TOTAL_W / 2, y + h / 2 + 1.5, { align: "center" });
+  };
+
+  const drawGroupHeader = (g) => {
+    const h = 9;
+    ensure(h + 8);
+    closeSeg();
+    setF(true, 8.8, C.ink);
+    const name = (g.vendor || L.noVendor).toUpperCase();
+    doc.text(fit(`${name}  /  ${g.employeeCount} ${g.employeeCount === 1 ? L.workerWord : L.workersWord}`, tableW - 4, true, 8.8), ML + 2.5, y + 6);
+    y += h;
+    line(ML, y, W - MR, y, C.grid, 0.2);
+  };
+
+  const drawEmployee = (r, cellsOffset) => {
+    const h = 8;
+    ensure(h);
+    openSeg();
+    weekendShade(h);
+    setF(false, 7, C.muted);
+    doc.text(fit(r.number || "", ID_W - 3, false, 7), ML + 2, y + h / 2 + 1.2);
+    setF(false, 8.5, C.ink);
+    doc.text(fit(r.name, nameW - 4, false, 8.5), ML + ID_W + 2.5, y + h / 2 + 1.3);
+    drawValues(r.cells.slice(cellsOffset, cellsOffset + chunk.length), r.total, h, false);
+    line(ML + ID_W, y, ML + ID_W, y + h, C.grid, 0.2); // ID | Employee samo u redovima radnika
+    y += h;
+    line(ML, y, W - MR, y, C.grid, 0.2);
+  };
+
+  const drawTotalRow = (label, cells, total, cellsOffset, { grand = false } = {}) => {
+    const h = grand ? 10 : 8;
+    ensure(h);
+    if (grand) line(ML, y, W - MR, y, C.border, 0.35);
+    openSeg();
+    weekendShade(h);
+    setF(true, grand ? 9.5 : 8.8, C.ink);
+    doc.text(label, ML + 2, y + h / 2 + 1.4);
+    drawValues(cells.slice(cellsOffset, cellsOffset + chunk.length), total, h, true);
+    y += h;
+    line(ML, y, W - MR, y, grand ? C.border : C.week, grand ? 0.35 : 0.3);
+  };
+
+  const workers = report.vendorGroups.reduce((s, g) => s + (g.employeeCount || 0), 0);
+
+  let offset = 0;
   chunks.forEach((ch, ci) => {
-    chunk = ch;
     if (ci > 0) doc.addPage();
+    layout(ch);
     drawDocHeader();
     drawTableHeader();
-
     report.vendorGroups.forEach((g) => {
-      if (y + 7 > H - MB) newPage();
-      doc.setFillColor(232, 226, 214);
-      doc.rect(ML, y, tableRight() - ML, 7, "F");
-      setF(true, 7.5);
-      doc.setTextColor(58, 46, 30);
-      const label = `${(g.vendor || L.noVendor).toUpperCase()}  ·  ${g.employeeCount} ${L.employeesShort}`;
-      doc.text(label, ML + 1.5, y + 4.8);
-      y += 7;
-
-      g.rows.forEach((r) => {
-        drawRow(6, [r.number || "", r.name, pdfCell(r.total), ...r.cells.map(pdfCell)]);
-      });
-
-      drawRow(6.5, ["", `${L.subtotal} — ${g.vendor || L.noVendor}`, pdfCell(g.total), ...g.columnTotals.map(pdfCell)], {
-        bold: true,
-        fill: [246, 243, 236],
-        size: 7,
-      });
+      drawGroupHeader(g);
+      g.rows.forEach((r) => drawEmployee(r, offset));
+      drawTotalRow(L.subtotal, g.columnTotals, g.total, offset);
     });
-
-    drawRow(8, ["", L.grandTotal, pdfCell(report.grandTotal), ...report.columnTotals.map(pdfCell)], {
-      bold: true,
-      fill: [224, 214, 192],
-      size: 8,
-    });
+    drawTotalRow(L.grandTotal, report.columnTotals, report.grandTotal, offset, { grand: true });
+    finishTable();
+    offset += ch.length;
   });
 
+  // legenda i zbir ispod tabele
+  if (y + 9 > H - FOOT) {
+    doc.addPage();
+    drawDocHeader();
+  }
+  setF(false, 7.8, C.muted);
+  doc.text(daily ? L.legend : L.legend.split(".")[0] + ".", ML, y + 5.5);
+  setF(true, 8.8, C.ink);
+  doc.text(`${workers} ${workers === 1 ? L.workerWord : L.workersWord}  |  ${hours(report.grandTotal) ?? 0} ${L.totalHoursWord}`, W - MR, y + 5.5, { align: "right" });
+
   const pageCount = doc.getNumberOfPages();
-  for (let p = 1; p <= pageCount; p++) {
-    doc.setPage(p);
-    doc.setDrawColor(200, 195, 185);
-    doc.setLineWidth(0.2);
-    doc.line(ML, H - 9, W - MR, H - 9);
-    setF(false, 7);
-    doc.setTextColor(120, 122, 128);
-    doc.text(`${meta.vendorLabel}  ·  ${meta.periodLabel}`, ML, H - 5);
-    doc.text(`${L.page} ${p} ${L.of} ${pageCount}`, W - MR, H - 5, { align: "right" });
+  for (let pg = 1; pg <= pageCount; pg++) {
+    doc.setPage(pg);
+    line(ML, H - 10, W - MR, H - 10, C.grid, 0.25);
+    setF(false, 7.5, C.muted);
+    doc.text(fit(`Teamora  /  ${meta.vendorLabel}  ·  ${meta.periodLabel}`, tableW - 30, false, 7.5), ML, H - 5.5);
+    doc.text(`${L.page} ${pg} / ${pageCount}`, W - MR, H - 5.5, { align: "right" });
   }
 
-  openPdfInNewWindow(doc, meta.filename, popup);
+  return showPdf(doc, meta.filename, win);
 }

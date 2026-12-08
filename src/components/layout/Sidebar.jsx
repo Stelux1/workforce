@@ -36,7 +36,7 @@ function NavItem({ item, collapsed, NL, badge = 0, nested = false }) {
       )}
     >
       <item.icon className={cn("w-[18px] h-[18px] shrink-0", isActive && "text-sidebar-primary")} strokeWidth={1.75} />
-      {!collapsed && <span className="truncate">{label}</span>}
+      {!collapsed && <span className="min-w-0 leading-snug break-words">{label}</span>}
       {!collapsed && <NavBadge count={badge} />}
       {collapsed && badge > 0 && <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-primary" />}
     </Link>
@@ -66,7 +66,7 @@ function SectionGroup({ sectionKey, icon: Icon, items, collapsed, NL, defaultOpe
         className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold w-full transition-colors text-sidebar-primary bg-sidebar-accent/50 hover:bg-sidebar-accent/80"
       >
         <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
-        <span className="flex-1 text-left truncate">{NL[sectionKey] || sectionKey}</span>
+        <span className="flex-1 min-w-0 text-left leading-snug break-words">{NL[sectionKey] || sectionKey}</span>
         {open ? <ChevronUp className="w-4 h-4" strokeWidth={2} /> : <ChevronDown className="w-4 h-4" strokeWidth={2} />}
       </button>
       {open && (

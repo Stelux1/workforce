@@ -14,14 +14,14 @@ import {
   ArrowLeft, Edit, Trash2, User, Phone, Briefcase, Landmark,
   Heart, FileText, Upload, Download, Plus, Eye
 } from "lucide-react";
-import { parseISO } from "date-fns";
 import { toast } from "sonner";
 import StatusBadge from "@/components/shared/StatusBadge";
 
 import { useT } from "@/lib/translations";
 import { useLang } from "@/lib/LanguageContext";
+import { documentTitleFor, documentTypeOptions, needsCustomTitle, useDocumentTypes } from "@/lib/documentCategories";
 import { NATIONALITY_SK, COUNTRY_SK } from "@/lib/geoNames.sk";
-import { formatDate, longDatePattern } from "@/lib/dateFormat";
+import { isoToDisplay } from "@/lib/dateInput";
 import { useAuth } from "@/lib/AuthContext";
 import LegacyPayrollNotice from "@/components/employees/LegacyPayrollNotice";
 
@@ -69,20 +69,6 @@ import { documentStatus } from "@/lib/documentStatus";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import EmploymentHistoryCard from "@/components/employees/EmploymentHistoryCard";
 
-const DOC_CATEGORIES = [
-  { value: "id_card", label: "Lična karta" },
-  { value: "passport", label: "Pasoš" },
-  { value: "work_permit", label: "Radna dozvola" },
-  { value: "contract", label: "Ugovor" },
-  { value: "certificate", label: "Sertifikat" },
-  { value: "diploma", label: "Diploma" },
-  { value: "training_certificate", label: "Potvrda o obuci" },
-  { value: "driver_license", label: "Vozačka dozvola" },
-  { value: "insurance", label: "Osiguranje" },
-  { value: "medical_certificate", label: "Ljekarsko uvjerenje" },
-  { value: "safety_certificate", label: "Potvrda o bezbjednosti" },
-  { value: "other", label: "Ostalo" },
-];
 
 function InfoRow({ label, value }) {
   if (!value) return null;
@@ -100,6 +86,7 @@ export default function EmployeeDetail() {
   const { id: empId } = useParams();
   const t = useT();
   const { lang } = useLang();
+  const { data: docTypes = [] } = useDocumentTypes();
   const { isAdmin, can } = useAuth();
   const canManage = can("employees.manage");
   const canDocs = can("documents.manage");
@@ -224,11 +211,12 @@ export default function EmployeeDetail() {
   };
 
   const handleDocSave = () => {
-    if (!docForm.title || !docForm.category) {
+    const title = documentTitleFor(docForm, lang, docTypes);
+    if (!docForm.category || !title) {
       toast.error(t("Please fill in all required fields"));
       return;
     }
-    createDocMutation.mutate({ ...docForm, employee_id: empId });
+    createDocMutation.mutate({ ...docForm, title, employee_id: empId });
   };
 
   const emp = employees[0];
@@ -301,7 +289,7 @@ export default function EmployeeDetail() {
             <Card>
               <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><User className="w-4 h-4" /> {t("Personal")}</CardTitle></CardHeader>
               <CardContent className="divide-y">
-                <InfoRow label={t("Date of Birth")} value={emp.date_of_birth ? formatDate(parseISO(emp.date_of_birth), longDatePattern(lang), lang) : null} />
+                <InfoRow label={t("Date of Birth")} value={emp.date_of_birth ? isoToDisplay(emp.date_of_birth) : null} />
                 <InfoRow label={t("Gender")} value={translateGender(emp.gender)} />
                 <InfoRow label={t("Nationality")} value={translateNationality(emp.nationality)} />
               </CardContent>
@@ -329,8 +317,8 @@ export default function EmployeeDetail() {
                   <InfoRow label={t("Employment Type")} value={translateEmploymentType(emp.employment_type)} />
                 </div>
                 <div className="divide-y pl-0 md:pl-4">
-                  <InfoRow label={t("Start Date")} value={emp.start_date ? formatDate(parseISO(emp.start_date), longDatePattern(lang), lang) : null} />
-                  <InfoRow label={t("End Date")} value={emp.end_date ? formatDate(parseISO(emp.end_date), longDatePattern(lang), lang) : null} />
+                  <InfoRow label={t("Start Date")} value={emp.start_date ? isoToDisplay(emp.start_date) : null} />
+                  <InfoRow label={t("End Date")} value={emp.end_date ? isoToDisplay(emp.end_date) : null} />
 
                 </div>
               </div>
@@ -356,7 +344,7 @@ export default function EmployeeDetail() {
               </div>
               <div className="divide-y pl-0 md:pl-4">
                 <InfoRow label={t("Tax Number")} value={emp.tax_number} />
-                <InfoRow label={t("Salary")} value={emp.salary ? `€${emp.salary.toLocaleString()}` : null} />
+                <InfoRow label={t("Salary")} value={emp.salary != null ? `€${emp.salary.toLocaleString()}` : null} />
                 <InfoRow label={t("Payment Frequency")} value={emp.payment_frequency?.replace(/_/g, " ")} />
               </div>
             </CardContent>
@@ -369,11 +357,13 @@ export default function EmployeeDetail() {
                 <InfoRow label={t("JMBG")} value={emp.jmbg} />
                 <InfoRow label={t("Foreign Personal Number")} value={emp.foreign_personal_number} />
                 <InfoRow label={t("ID Card Number")} value={emp.id_card_number} />
-                <InfoRow label={t("ID Card Expiry")} value={emp.id_card_expiry ? formatDate(parseISO(emp.id_card_expiry), longDatePattern(lang), lang) : null} />
+                <InfoRow label={t("ID Card Expiry")} value={emp.id_card_expiry ? isoToDisplay(emp.id_card_expiry) : null} />
               </div>
               <div className="divide-y pl-0 md:pl-4">
                 <InfoRow label={t("Passport Number")} value={emp.passport_number} />
-                <InfoRow label={t("Passport Expiry")} value={emp.passport_expiry ? formatDate(parseISO(emp.passport_expiry), longDatePattern(lang), lang) : null} />
+                <InfoRow label={t("Passport Expiry")} value={isoToDisplay(emp.passport_expiry)} />
+                <InfoRow label={t("Foreign ID Card Number")} value={emp.foreign_id_card_number} />
+                <InfoRow label={t("Foreign ID Card Expiry")} value={isoToDisplay(emp.foreign_id_card_expiry)} />
               </div>
             </CardContent>
           </Card>
@@ -416,7 +406,7 @@ export default function EmployeeDetail() {
                       </div>
                       <div className="flex items-center gap-2">
                         {doc.expiration_date && (
-                          <span className="text-xs text-muted-foreground">{formatDate(parseISO(doc.expiration_date), longDatePattern(lang), lang)}</span>
+                          <span className="text-xs text-muted-foreground">{isoToDisplay(doc.expiration_date)}</span>
                         )}
                         <StatusBadge status={documentStatus(doc.expiration_date)} />
                         {doc.file_url && (
@@ -450,20 +440,22 @@ export default function EmployeeDetail() {
               <DialogHeader><DialogTitle>{t("Upload Document")}</DialogTitle></DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="empdoc-title">{t("Title *")}</Label>
-                  <Input id="empdoc-title" value={docForm.title || ""} onChange={(e) => setDocForm((p) => ({ ...p, title: e.target.value }))} />
-                </div>
-                <div className="space-y-2">
                   <Label htmlFor="empdoc-category">{t("Category *")}</Label>
                   <Select value={docForm.category || ""} onValueChange={(v) => setDocForm((p) => ({ ...p, category: v }))}>
                     <SelectTrigger id="empdoc-category"><SelectValue placeholder={t("Select category")} /></SelectTrigger>
                     <SelectContent>
-                      {DOC_CATEGORIES.map((c) => (
+                      {documentTypeOptions(docTypes, lang).map((c) => (
                         <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
+                {needsCustomTitle(docForm.category) && (
+                  <div className="space-y-2">
+                    <Label htmlFor="empdoc-title">{t("Title *")}</Label>
+                    <Input id="empdoc-title" autoFocus placeholder={lang === "rs" ? "Koji je ovo dokument?" : lang === "sk" ? "O aký dokument ide?" : "Which document is this?"} value={docForm.title || ""} onChange={(e) => setDocForm((p) => ({ ...p, title: e.target.value }))} />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="empdoc-expiration">{t("Expiration Date")}</Label>
                   <Input id="empdoc-expiration" type="date" value={docForm.expiration_date || ""} onChange={(e) => setDocForm((p) => ({ ...p, expiration_date: e.target.value }))} />

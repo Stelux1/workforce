@@ -5,6 +5,7 @@ import { addDays, getISOWeek, getISOWeekYear, parseISO } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { exportTimesheetPDF } from "@/lib/timesheetPdf";
+import { closePdfWindow, preparePdfWindow } from "@/lib/pdfWindow";
 import { companyHeader } from "@/lib/companyDetails";
 import { toast } from "sonner";
 
@@ -84,7 +85,7 @@ const numRows = 6;
 const B = "#000000"; // border color — black
 const LABEL_BG = "#f5f5f5"; // light grey for label cells
 
-export default function TimesheetPreviewModal({ ts, employees, weekDate: pageWeekDate, open, onClose, lang = "en", projects = [] }) {
+export default function TimesheetPreviewModal({ ts, employees, weekDate: pageWeekDate, open, onClose, lang = "en", projects = [], dailyThreshold = 8 }) {
   // Podaci firme i logo iz Podešavanja → Podaci firme (D18), isti izvor kao PDF; prazno → bez zaglavlja firme.
   const companyQ = useQuery({
     queryKey: ["company-settings"],
@@ -104,8 +105,15 @@ export default function TimesheetPreviewModal({ ts, employees, weekDate: pageWee
   const ref = ts.week_ref || `${isoYear}W${String(isoWeek).padStart(2, "0")}-${emp?.employee_id || "???"}`;
 
   const handleDownload = async () => {
-    await exportTimesheetPDF([ts], employees, weekDate, `Timesheet_${ref}.pdf`, lang, projects);
-    toast.success(lang === "rs" ? "PDF preuzet" : lang === "sk" ? "PDF bolo stiahnuté" : "PDF downloaded");
+    const win = preparePdfWindow(lang === "rs" ? "Priprema PDF-a…" : lang === "sk" ? "Pripravuje sa PDF…" : "Preparing PDF…");
+    try {
+      const shown = await exportTimesheetPDF([ts], employees, weekDate, `Timesheet_${ref}.pdf`, lang, projects, { win, dailyThreshold });
+      if (shown) toast.success(lang === "rs" ? "PDF je otvoren u novom prozoru" : lang === "sk" ? "PDF bol otvorený v novom okne" : "PDF opened in a new window");
+      else toast.info(lang === "rs" ? "PDF preuzet" : lang === "sk" ? "PDF bolo stiahnuté" : "PDF downloaded");
+    } catch (e) {
+      closePdfWindow(win);
+      throw e;
+    }
   };
 
   const tdStyle = { border: `1px solid ${B}`, padding: "4px 6px" };

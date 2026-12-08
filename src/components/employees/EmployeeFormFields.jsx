@@ -358,7 +358,7 @@ export function EmploymentInfoFields({ form, setForm }) {
   );
 }
 
-export function FinancialInfoFields({ form, setForm }) {
+export function FinancialInfoFields({ form, setForm, canEditSalary }) {
   const uid = useId();
   const T = useT();
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -381,10 +381,10 @@ export function FinancialInfoFields({ form, setForm }) {
         <Label htmlFor={`${uid}-tax_number`}>{T("Tax Number")}</Label>
         <Input id={`${uid}-tax_number`} value={form.tax_number || ""} onChange={(e) => update("tax_number", e.target.value)} />
       </div>
-      <div className="space-y-2">
+      {canEditSalary && <div className="space-y-2">
         <Label htmlFor={`${uid}-salary`}>{T("Salary")}</Label>
-        <Input id={`${uid}-salary`} type="number" value={form.salary || ""} onChange={(e) => update("salary", parseFloat(e.target.value) || 0)} />
-      </div>
+        <Input id={`${uid}-salary`} type="number" value={form.salary ?? ""} onChange={(e) => update("salary", e.target.value === "" ? null : e.target.valueAsNumber)} />
+      </div>}
       <div className="space-y-2">
         <Label htmlFor={`${uid}-payment_frequency`}>{T("Payment Frequency")}</Label>
         <Select value={form.payment_frequency || ""} onValueChange={(v) => update("payment_frequency", v)}>
@@ -446,6 +446,14 @@ export function PrivateInfoFields({ form, setForm }) {
       <div className="space-y-2">
         <Label htmlFor={`${uid}-passport_expiry`}>{T("Passport Expiry")}</Label>
         <Input id={`${uid}-passport_expiry`} type="date" value={form.passport_expiry || ""} onChange={(e) => update("passport_expiry", e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${uid}-foreign_id_card_number`}>{T("Foreign ID Card Number")}</Label>
+        <Input id={`${uid}-foreign_id_card_number`} value={form.foreign_id_card_number || ""} onChange={(e) => update("foreign_id_card_number", e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${uid}-foreign_id_card_expiry`}>{T("Foreign ID Card Expiry")}</Label>
+        <Input id={`${uid}-foreign_id_card_expiry`} type="date" value={form.foreign_id_card_expiry || ""} onChange={(e) => update("foreign_id_card_expiry", e.target.value)} />
       </div>
     </div>
   );

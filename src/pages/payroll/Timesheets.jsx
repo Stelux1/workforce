@@ -20,6 +20,7 @@ import ViewToggle from "@/components/shared/ViewToggle";
 import { useViewPreference } from "@/hooks/useViewPreference";
 import SortSelect from "@/components/shared/SortSelect";
 import { exportTimesheetPDF } from "@/lib/timesheetPdf";
+import { closePdfWindow, preparePdfWindow } from "@/lib/pdfWindow";
 import TimesheetPreviewModal from "@/components/timesheets/TimesheetPreviewModal";
 import TimesheetDetailsDialog from "@/components/timesheets/TimesheetDetailsDialog";
 import { useUnsavedUpload } from "@/lib/useUnsavedUpload";
@@ -92,7 +93,9 @@ const UI = {
     saved: "Saved",
     deleted: "Deleted",
     updated: (n, s) => `Updated ${n} row(s) to "${s}"`,
-    pdfExported: "PDF exported",
+    pdfExported: "PDF opened in a new window",
+    pdfDownloaded: "The browser blocked the new window — the PDF was downloaded instead.",
+    pdfPreparing: "Preparing PDF…",
     pdfDownloaded: "PDF downloaded",
     selectEmployeeError: "Select an employee",
     selectStatusError: "Select a status to apply",
@@ -159,7 +162,9 @@ const UI = {
     saved: "Sačuvano",
     deleted: "Obrisano",
     updated: (n, s) => `Ažurirano ${n} unosa na "${s}"`,
-    pdfExported: "PDF izvezen",
+    pdfExported: "PDF je otvoren u novom prozoru",
+    pdfDownloaded: "Pregledač je blokirao novi prozor — PDF je preuzet.",
+    pdfPreparing: "Priprema PDF-a…",
     pdfDownloaded: "PDF preuzet",
     selectEmployeeError: "Izaberite radnika",
     selectStatusError: "Izaberite status",
@@ -226,7 +231,9 @@ const UI = {
     saved: "Uložené",
     deleted: "Odstránené",
     updated: (n, s) => `Aktualizovaných riadkov: ${n} na stav „${s}“`,
-    pdfExported: "PDF bolo exportované",
+    pdfExported: "PDF bol otvorený v novom okne",
+    pdfDownloaded: "Prehliadač zablokoval nové okno — PDF bol stiahnutý.",
+    pdfPreparing: "Pripravuje sa PDF…",
     pdfDownloaded: "PDF bolo stiahnuté",
     selectEmployeeError: "Vyberte zamestnanca",
     selectStatusError: "Vyberte stav na použitie",
@@ -595,17 +602,22 @@ export default function Timesheets() {
   const estimateRevenue = moneyByCurrency(estimates.map(({ e }) => ({ amount: e?.clientRevenue ?? null, currency: e?.clientCurrency })));
   const withProblems = weekTimesheets.filter((t) => t.approval_status !== "approved" && groupedProblems(t).length > 0).length;
 
-  const exportAllPDF = async () => {
-    await exportTimesheetPDF(
-      weekTimesheets,
-      employees,
-      weekDate,
-      `Timesheets_${isoYear}W${String(isoWeek).padStart(2, "0")}.pdf`,
-      pdfLang,
-      projects
-    );
-    toast.success(T.pdfExported);
+  // PDF se otvara u novom prozoru (štampa / čuvanje); prozor se otvara odmah na klik da ga pregledač ne blokira.
+  const openTimesheetPdf = async (rows, filename) => {
+    const win = preparePdfWindow(T.pdfPreparing);
+    try {
+      const shown = await exportTimesheetPDF(rows, employees, weekDate, filename, pdfLang, projects, {
+        win, dailyThreshold: hourRules.dailyThreshold,
+      });
+      if (shown) toast.success(T.pdfExported);
+      else toast.info(T.pdfDownloaded);
+    } catch (e) {
+      closePdfWindow(win);
+      throw e;
+    }
   };
+
+  const exportAllPDF = () => openTimesheetPdf(weekTimesheets, `Timesheets_${isoYear}W${String(isoWeek).padStart(2, "0")}.pdf`);
 
   const toggleSelectTs = (id) => setSelected((prev) => {
     const next = new Set(prev);
@@ -655,15 +667,7 @@ export default function Timesheets() {
     const emp = employees.find((e) => e.id === ts.employee_id);
     const empName = ts.employee_name?.replace(/\s+/g, "_") || "row";
     const empIdPart = emp?.employee_id ? `_(${emp.employee_id})` : "";
-    await exportTimesheetPDF(
-      [ts],
-      employees,
-      weekDate,
-      `Timesheet_${empName}${empIdPart}_${isoYear}W${String(isoWeek).padStart(2, "0")}.pdf`,
-      pdfLang,
-      projects
-    );
-    toast.success(T.pdfExported);
+    await openTimesheetPdf([ts], `Timesheet_${empName}${empIdPart}_${isoYear}W${String(isoWeek).padStart(2, "0")}.pdf`);
   };
 
   // Akcije reda po statusu i pravu (baza ih ponovo proverava): nacrt → Submit, poslato → Approve/Reject/nazad u
@@ -1092,6 +1096,7 @@ export default function Timesheets() {
         onClose={() => setPreviewTs(null)}
         lang={pdfLang}
         projects={projects}
+        dailyThreshold={hourRules.dailyThreshold}
       />
 
       {/* Odbijanje uz razlog */}

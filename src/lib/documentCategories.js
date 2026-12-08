@@ -58,3 +58,17 @@ export function useMyPermissions(auth) {
   const list = fromAuth || q.data || [];
   return { can: (code) => list.includes(code), loading: !fromAuth && q.isLoading };
 }
+
+// Naslov dokumenta (Luka, 25.11.2026): korisnik bira samo vrstu; naslov se unosi samo za „Ostalo" (other),
+// da se zna koji je tačno dokument. Za svaku drugu vrstu naslov je naziv vrste na jeziku aplikacije.
+export const CUSTOM_DOCUMENT_CATEGORY = "other";
+
+export function needsCustomTitle(category) {
+  return category === CUSTOM_DOCUMENT_CATEGORY;
+}
+
+export function documentTitleFor(form, lang, types) {
+  if (!form?.category) return "";
+  if (needsCustomTitle(form.category)) return String(form.title || "").trim();
+  return documentCategoryLabel(form.category, lang, types);
+}

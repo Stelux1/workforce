@@ -19,6 +19,7 @@ import SortSelect from "@/components/shared/SortSelect";
 import { useLang } from "@/lib/LanguageContext";
 import { buildDateColumns, buildView, buildWeekColumns, computeEntries, resolveRange } from "@/lib/timesheetReport";
 import { exportReportExcel, exportReportPDF } from "@/lib/timesheetExport";
+import { closePdfWindow, preparePdfWindow } from "@/lib/pdfWindow";
 import { DASH_LABELS } from "@/components/timesheets/dashboard/labels";
 import ReportFilters from "@/components/timesheets/dashboard/ReportFilters";
 import KpiCards from "@/components/timesheets/dashboard/KpiCards";
@@ -136,11 +137,13 @@ export default function TimesheetDashboard() {
 
   const periodLabel = `${format(range.start, "dd.MM.yyyy")} – ${format(range.end, "dd.MM.yyyy")}`;
   const vendorLabel = filters.vendor === "all" ? L.allCompanies : filters.vendor;
+  const projectLabel = filters.project === "all" ? L.allProjects : filters.project;
 
   const buildMeta = (ext) => ({
     labels: L,
     lang,
     vendorLabel,
+    projectLabel,
     periodLabel,
     generatedAt: format(new Date(), "dd.MM.yyyy HH:mm"),
     filename: `Timesheet_Report_${format(range.start, "yyyyMMdd")}-${format(range.end, "yyyyMMdd")}.${ext}`,
@@ -151,9 +154,17 @@ export default function TimesheetDashboard() {
     toast.success(L.excelDone);
   };
 
+  // Prozor se otvara odmah na klik (inače ga pregledač blokira), PDF se u njega učita kad je spreman.
   const handlePdf = async () => {
-    await exportReportPDF({ report, columns, headGroups: weekColumns, viewMode, meta: buildMeta("pdf") });
-    toast.success(L.pdfDone);
+    const win = preparePdfWindow(L.preparing);
+    try {
+      const shown = await exportReportPDF({ report, columns, viewMode, meta: buildMeta("pdf"), win });
+      if (shown) toast.success(L.pdfDone);
+      else toast.info(L.popupBlocked);
+    } catch (e) {
+      closePdfWindow(win);
+      throw e;
+    }
   };
 
   const toggleVendor = (vendor) =>
